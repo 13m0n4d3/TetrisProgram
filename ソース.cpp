@@ -258,8 +258,9 @@ char MinoBlocks[MINO_TYPE][MINO_ROTATE][MINO_WIDTH][MINO_HEIGHT] =
 int	 DrawScreen();							// 背景描画
 void InitGame();							// ゲーム初期化
 int  TimeFunc(void);						// 時間関係処理
-int KeyInput(void);							// キー入力処理
+int  KeyInput(void);						// キー入力処理
 int  MoveBlock(int MoveX, int MoveY);		// ブロックの移動
+int  CheckHitBlock(int x, int y);			// ブロックの床の当たり判定を定義
 
 
 // プログラムは WinMain から始まります
@@ -397,11 +398,11 @@ int MoveBlock(int MoveX, int MoveY)
 			{
 				ScreenX = ActiveX + j;
 				ScreenY = ActiveY + i;
-				/*/NextX = ScreenX + MoveX;		// 左右の壁の判定を行う
+				NextX = ScreenX + MoveX;		// 左右の壁の判定を行う
 				if (NextX >= FIELD_WIDTH || NextX < 0 || Field[NextX][ScreenY] != 0)		// 左右の壁とブロックの判定を見る
 				{
 					MoveX = 0;
-				}*/
+				}
 			}
 		}
 	}
@@ -417,23 +418,50 @@ int MoveBlock(int MoveX, int MoveY)
 			// 移動を無効にする
 			MoveY = 0;
 		}
-		else
+		else*/
 			// 各３つのブロックが画面上のブロックに当たっていないか調べる
-			if (CheckHitActiveBlock(NewX, NewY) == -1)
+			if (CheckHitBlock(NewX, NewY) == -1)
 			{
 				// あたっていたらブロックを固定する
-				LockActiveBlock(ActiveX, ActiveY);
+				//LockActiveBlock(ActiveX, ActiveY);
 
 				// 移動を無効にする
 				MoveY = 0;
 			}
-	}*/
+	//}
 
 	// 座標を移動する
 	ActiveX += MoveX;
 	ActiveY += MoveY;
 
 	// 終了
+	return 0;
+}
+
+// ブロックが床のブロックに当たっているか調べる
+int CheckHitBlock(int x, int y)
+{
+	int i, j;
+
+	int ScreenY = 0;	// Y座標を取得
+	int NextY = 0;		// 壁かどうかを確認するために一つ下の座標を取得
+
+	// ブロックが床のブロックに当たっていないか調べる
+	for (i = 0; i < 5; i++)
+	{
+		for (j = 0; j < 5; j++)
+		{
+			if (MinoBlocks[3][0][i][j] == 1)
+			{
+				ScreenY = ActiveY + i;
+				NextY = ScreenY + 1;
+				// 当たっていたらここで終了
+				if (Field[x][NextY] != 0 || NextY >= FIELD_HEIGHT) return -1;
+			}
+		}
+	}
+
+	// 当たっていない場合だけ０を返す
 	return 0;
 }
 
