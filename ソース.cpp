@@ -3,7 +3,7 @@
 #define STAGE_X	100	// ステージの左上頂点のＸ座標
 #define STAGE_Y	70	// ステージの左上頂点のＹ座標
 
-#define WAIT	500	// 黙っててブロックが落ちるまでの時間
+#define WAIT	500	// ブロックが落ちるまでの時間
 
 // フィールドのサイズ
 #define FIELD_WIDTH		10
