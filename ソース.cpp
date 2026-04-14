@@ -10,14 +10,23 @@
 #define FIELD_HEIGHT	20
 #define BLOCK_SIZE		24	// ブロックのドットサイズ
 
-// フィールドデータ
-char Field[FIELD_WIDTH][FIELD_HEIGHT];
 
 // 各種ミノの大きさや状態
 #define MINO_TYPE		7
 #define MINO_ROTATE		4
 #define MINO_WIDTH		5
 #define MINO_HEIGHT		5
+
+// フィールドデータ
+char Field[FIELD_WIDTH][FIELD_HEIGHT];
+
+// カウンター
+int WaitCounter;	// 下に落ちるまでの時間計測用
+int NowTime;		// 現在のフレームで経過した時間
+int OldTime;		// 前のフレームのときにGetNowCount関数で得たタイム
+
+// ブロックの基準点
+int ActiveX, ActiveY;
 
 /* 順番はテトリスのサイトを参照
  * テトリスのミノの種類と回転状態を表す
@@ -246,7 +255,12 @@ char MinoBlocks[MINO_TYPE][MINO_ROTATE][MINO_WIDTH][MINO_HEIGHT] =
 	}
 };
 
-void DrawScreen();		// 背景描画
+int	 DrawScreen();							// 背景描画
+void InitGame();							// ゲーム初期化
+int  TimeFunc(void);						// 時間関係処理
+int KeyInput(void);							// キー入力処理
+int  MoveBlock(int MoveX, int MoveY);		// ブロックの移動
+
 
 // プログラムは WinMain から始まります
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
@@ -255,12 +269,20 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 	SetGraphMode(640, 640, 16);
 	if (DxLib_Init() == -1)		// ＤＸライブラリ初期化処理
 	{
-		return -1;			// エラーが起きたら直ちに終了
+		return -1	;			// エラーが起きたら直ちに終了
 	}
+
+	InitGame();
+
+	// 描画先画面を裏画面にセット
+	SetDrawScreen(DX_SCREEN_BACK);
 
 	while (ProcessMessage() == 0)
 	{
+		KeyInput();
+		TimeFunc();
 		DrawScreen();
+		ScreenFlip();
 	}
 
 	DxLib_End();				// ＤＸライブラリ使用の終了処理
@@ -268,11 +290,159 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 	return 0;				// ソフトの終了 
 }
 
+// ゲームの初期化
+void InitGame(void)
+{
+	int i, j;
+
+	// 前回時間をセット
+	OldTime = GetNowCount();
+
+	// ブロックの位置をセット
+	ActiveX = FIELD_WIDTH / 2;
+	ActiveY = 2;
+
+	// ブロックを生成
+	//CreateNewBlock();
+
+	// ステージのブロックを初期化
+	for (int i = 0; i < FIELD_HEIGHT; i++)
+	{
+		for (int j = 0; j < FIELD_WIDTH; j++)
+		{
+			Field[j][i] = 0;
+		}
+	}
+}
+
+
+// 時間関係処理
+int TimeFunc(void)
+{
+	int Time;
+
+	// 現在の時間を得る
+	Time = GetNowCount();
+
+	// 今フレームで経過した時間を得る
+	NowTime = Time - OldTime;
+
+	// 現在の時間を保存
+	OldTime = Time;
+
+	// ウエイトカウンタに経過時間を加算する
+	WaitCounter += NowTime;
+
+	// 一定時間が経過していたら勝手に下にブロックを落す
+	if (WaitCounter > WAIT)
+	{
+		MoveBlock(0, 1);
+
+		// カウンターを０に戻す
+		WaitCounter = 0;
+	}
+
+	// 終了
+	return 0;
+}
+
+// キー入力処理
+int KeyInput(void)
+{
+	int Key;	// 入力されたキー
+	static int OldKey;	// 前フレームで取得したキー情報
+
+	// キー入力を得る
+	Key = GetJoypadInputState(DX_INPUT_KEY_PAD1);
+
+	// キー入力に応じて処理をする
+	if (Key & PAD_INPUT_DOWN)		MoveBlock(0, 1);
+	if ((Key & ~OldKey) & PAD_INPUT_LEFT && ActiveX > 0)	MoveBlock(-1, 0);
+	if ((Key & ~OldKey) & PAD_INPUT_RIGHT && ActiveX < FIELD_WIDTH - 1)	MoveBlock(1, 0);
+
+	/*
+	if ((Key & ~OldKey) & PAD_INPUT_A)
+	{
+		int TempBlock;
+
+		// アクティブブロックの配置を変更する
+		TempBlock = ActiveBlock[2]; ActiveBlock[2] = ActiveBlock[0]; ActiveBlock[0] = TempBlock;
+		TempBlock = ActiveBlock[0]; ActiveBlock[0] = ActiveBlock[1]; ActiveBlock[1] = TempBlock;
+	}*/
+	OldKey = Key;
+
+	// 終了
+	return 0;
+}
+
+// アクティブブロックの移動
+int MoveBlock(int MoveX, int MoveY)
+{
+	int NewX, NewY;
+
+	// 移動後の座標をセットする
+	NewX = MoveX + ActiveX;
+	NewY = MoveY + ActiveY;
+
+	int ScreenX = 0;	// 左右の壁の座標を取得
+	int ScreenY = 0;	// 床の座標を取得
+	int NextX = 0;		// 次の座標が壁か判定するための変数
+
+	// 左右の壁のチェックを行いつつ移動の処理をする
+	for (int i = 0; i < 5; i++)
+	{
+		for (int j = 0; j < 5; j++)
+		{
+			if (MinoBlocks[6][0][i][j] == 1)
+			{
+				ScreenX = ActiveX + j;
+				ScreenY = ActiveY + i;
+				/*/NextX = ScreenX + MoveX;		// 左右の壁の判定を行う
+				if (NextX >= FIELD_WIDTH || NextX < 0 || Field[NextX][ScreenY] != 0)		// 左右の壁とブロックの判定を見る
+				{
+					MoveX = 0;
+				}*/
+			}
+		}
+	}
+	/*
+	// 上下移動の処理
+	if (MoveY != 0)
+	{
+		// 画面の一番下のブロック位置まで来ていたらブロックを固定させる
+		if (NewY >= WORLD_HEIGHT)
+		{
+			LockActiveBlock(ActiveX, ActiveY);
+
+			// 移動を無効にする
+			MoveY = 0;
+		}
+		else
+			// 各３つのブロックが画面上のブロックに当たっていないか調べる
+			if (CheckHitActiveBlock(NewX, NewY) == -1)
+			{
+				// あたっていたらブロックを固定する
+				LockActiveBlock(ActiveX, ActiveY);
+
+				// 移動を無効にする
+				MoveY = 0;
+			}
+	}*/
+
+	// 座標を移動する
+	ActiveX += MoveX;
+	ActiveY += MoveY;
+
+	// 終了
+	return 0;
+}
+
 // 画面描画
-void DrawScreen()
+int DrawScreen()
 {
 	// 画面初期化
 	ClearDrawScreen();
+	
 	
 	// ステージの枠を描画
 	DrawBox(STAGE_X - 24, STAGE_Y, STAGE_X,
@@ -297,4 +467,40 @@ void DrawScreen()
 	SetFontThickness(10);
 	unsigned int Cr = GetColor(255, 255, 255);
 	DrawString((STAGE_X * 2) + FIELD_WIDTH * BLOCK_SIZE - BLOCK_SIZE, STAGE_Y + (BLOCK_SIZE * 6), "TETRIS", Cr);
+
+
+	// ステージを描画
+	int k;
+	for (int i = 0; i < FIELD_HEIGHT; i++)
+	{
+		for (int j = 0; j < FIELD_WIDTH; j++)
+		{
+			if (Field[j][i] != 0)
+			{
+				k = Field[j][i] - 1;
+				DrawBox(STAGE_X + j * BLOCK_SIZE, STAGE_Y + BLOCK_SIZE * i,
+					STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE, STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
+					GetColor(0, 255, 255), TRUE);
+			}
+		}
+	}
+	
+	// 落ちてくるブロックを描画
+	for (int BlockY = 0; BlockY < 5; BlockY++)
+	{
+		for (int BlockX = 0; BlockX < 5; BlockX++)
+		{
+			if (MinoBlocks[3][0][BlockY][BlockX] != 0)
+			{
+				DrawBox(STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE,
+					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE,
+					STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE + BLOCK_SIZE,
+					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE + BLOCK_SIZE,
+					GetColor(255, 255, 255), FALSE);
+			}
+		}
+	}
+
+	// 終了
+	return 0;
 }
