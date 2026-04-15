@@ -28,6 +28,12 @@ int OldTime;		// 前のフレームのときにGetNowCount関数で得たタイム
 // ブロックの基準点
 int ActiveX, ActiveY;
 
+// ブロックの種類と回転状態を保持
+int BlockTypes, BlockRot;
+
+// 生成済みのブロック
+char CreatedBlock[MINO_WIDTH][MINO_HEIGHT];
+
 /* 順番はテトリスのサイトを参照
  * テトリスのミノの種類と回転状態を表す
  * MinoBlocks[ミノの種類][回転状態][横][縦]
@@ -258,6 +264,7 @@ char MinoBlocks[MINO_TYPE][MINO_ROTATE][MINO_WIDTH][MINO_HEIGHT] =
 int	 DrawScreen();							// 背景描画
 void InitGame();							// ゲーム初期化
 int  TimeFunc(void);						// 時間関係処理
+void CreateNewBlock(void);					// ブロックの生成
 int  KeyInput(void);						// キー入力処理
 int  MoveBlock(int MoveX, int MoveY);		// ブロックの移動
 int  CheckHitBlock(int x, int y);			// ブロックの床の当たり判定を定義
@@ -304,7 +311,10 @@ void InitGame(void)
 	ActiveY = 2;
 
 	// ブロックを生成
-	//CreateNewBlock();
+	CreateNewBlock();
+
+	// ブロックの種類を生成
+
 
 	// ステージのブロックを初期化
 	for (int i = 0; i < FIELD_HEIGHT; i++)
@@ -316,6 +326,23 @@ void InitGame(void)
 	}
 }
 
+
+void CreateNewBlock(void)
+{
+	int i, j;
+
+	// ブロックの種類を乱数で作成
+	int RandNum = GetRand(MINO_TYPE);
+
+	// ランダムで生成したブロックを返す
+	for (i = 0; i < MINO_HEIGHT; i++)
+	{
+		for (j = 0; j < MINO_WIDTH; j++)
+		{ 
+			CreatedBlock[i][j] = MinoBlocks[RandNum][0][i][j];
+		}
+	}
+}
 
 // 時間関係処理
 int TimeFunc(void)
@@ -394,7 +421,7 @@ int MoveBlock(int MoveX, int MoveY)
 	{
 		for (int j = 0; j < 5; j++)
 		{
-			if (MinoBlocks[6][0][i][j] == 1)
+			if (CreatedBlock[i][j] == 1)
 			{
 				ScreenX = ActiveX + j;
 				ScreenY = ActiveY + i;
@@ -451,7 +478,7 @@ int CheckHitBlock(int x, int y)
 	{
 		for (j = 0; j < 5; j++)
 		{
-			if (MinoBlocks[3][0][i][j] == 1)
+			if (CreatedBlock[i][j] == 1)
 			{
 				ScreenY = ActiveY + i;
 				NextY = ScreenY + 1;
@@ -518,7 +545,7 @@ int DrawScreen()
 	{
 		for (int BlockX = 0; BlockX < 5; BlockX++)
 		{
-			if (MinoBlocks[3][0][BlockY][BlockX] != 0)
+			if (CreatedBlock[BlockY][BlockX] != 0)
 			{
 				DrawBox(STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE,
 					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE,
