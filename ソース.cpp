@@ -18,7 +18,7 @@
 #define MINO_HEIGHT		5
 
 // フィールドデータ
-char Field[FIELD_WIDTH][FIELD_HEIGHT];
+char Field[FIELD_HEIGHT][FIELD_WIDTH];
 
 // カウンター
 int WaitCounter;	// 下に落ちるまでの時間計測用
@@ -32,7 +32,7 @@ int ActiveX, ActiveY;
 int BlockTypes, BlockRot;
 
 // 生成済みのブロック
-char CreatedBlock[MINO_WIDTH][MINO_HEIGHT];
+char CreatedBlock[MINO_HEIGHT][MINO_WIDTH];
 
 /* 順番はテトリスのサイトを参照
  * テトリスのミノの種類と回転状態を表す
@@ -40,7 +40,7 @@ char CreatedBlock[MINO_WIDTH][MINO_HEIGHT];
  * 回転状態は0 : 0°、1 : 90°、2 : 180°、3 : 270°を表す
  */ 
 
-char MinoBlocks[MINO_TYPE][MINO_ROTATE][MINO_WIDTH][MINO_HEIGHT] =
+char MinoBlocks[MINO_TYPE][MINO_ROTATE][MINO_HEIGHT][MINO_WIDTH] =
 {
 	// I	light blue
 	{
@@ -267,7 +267,9 @@ int  TimeFunc(void);						// 時間関係処理
 void CreateNewBlock(void);					// ブロックの生成
 int  KeyInput(void);						// キー入力処理
 int  MoveBlock(int MoveX, int MoveY);		// ブロックの移動
+//int  RotateMino();						ブロックの回転
 int  CheckHitBlock(int x, int y);			// ブロックの床の当たり判定を定義
+int  LockActiveBlock(int x, int y);
 
 
 // プログラムは WinMain から始まります
@@ -321,7 +323,7 @@ void InitGame(void)
 	{
 		for (int j = 0; j < FIELD_WIDTH; j++)
 		{
-			Field[j][i] = 0;
+			Field[i][j] = 0;
 		}
 	}
 }
@@ -384,9 +386,10 @@ int KeyInput(void)
 	Key = GetJoypadInputState(DX_INPUT_KEY_PAD1);
 
 	// キー入力に応じて処理をする
-	if (Key & PAD_INPUT_DOWN)		MoveBlock(0, 1);
-	if ((Key & ~OldKey) & PAD_INPUT_LEFT && ActiveX > 0)	MoveBlock(-1, 0);
-	if ((Key & ~OldKey) & PAD_INPUT_RIGHT && ActiveX < FIELD_WIDTH - 1)	MoveBlock(1, 0);
+	if (Key & PAD_INPUT_DOWN)				MoveBlock(0, 1);
+	//if ((Key & ~OldKey) & PAD_INPUT_3)		RotateBlock; Cボタンでミノを回転
+	if ((Key & ~OldKey) & PAD_INPUT_LEFT)	MoveBlock(-1, 0);
+	if ((Key & ~OldKey) & PAD_INPUT_RIGHT)	MoveBlock(1, 0);
 
 	/*
 	if ((Key & ~OldKey) & PAD_INPUT_A)
@@ -421,41 +424,41 @@ int MoveBlock(int MoveX, int MoveY)
 	{
 		for (int j = 0; j < 5; j++)
 		{
-			if (CreatedBlock[i][j] == 1)
+			if (CreatedBlock[i][j] != 0)
 			{
-				ScreenX = ActiveX + j;
 				ScreenY = ActiveY + i;
+				ScreenX = ActiveX + j;
 				NextX = ScreenX + MoveX;		// 左右の壁の判定を行う
-				if (NextX >= FIELD_WIDTH || NextX < 0 || Field[NextX][ScreenY] != 0)		// 左右の壁とブロックの判定を見る
+				if (NextX >= FIELD_WIDTH  || NextX < 0 || Field[ScreenY][NextX] != 0)		// 左右の壁とブロックの判定を見る
 				{
 					MoveX = 0;
 				}
 			}
 		}
 	}
-	/*
+	
 	// 上下移動の処理
 	if (MoveY != 0)
 	{
 		// 画面の一番下のブロック位置まで来ていたらブロックを固定させる
-		if (NewY >= WORLD_HEIGHT)
+		if (NewY >= FIELD_HEIGHT)
 		{
 			LockActiveBlock(ActiveX, ActiveY);
 
 			// 移動を無効にする
 			MoveY = 0;
 		}
-		else*/
+		else
 			// 各３つのブロックが画面上のブロックに当たっていないか調べる
 			if (CheckHitBlock(NewX, NewY) == -1)
 			{
 				// あたっていたらブロックを固定する
-				//LockActiveBlock(ActiveX, ActiveY);
+				LockActiveBlock(ActiveX, ActiveY);
 
 				// 移動を無効にする
 				MoveY = 0;
 			}
-	//}
+	}
 
 	// 座標を移動する
 	ActiveX += MoveX;
@@ -483,7 +486,7 @@ int CheckHitBlock(int x, int y)
 				ScreenY = ActiveY + i;
 				NextY = ScreenY + 1;
 				// 当たっていたらここで終了
-				if (Field[x][NextY] != 0 || NextY >= FIELD_HEIGHT) return -1;
+				if (Field[NextY][x] != 0 || NextY >= FIELD_HEIGHT) return -1;
 			}
 		}
 	}
@@ -491,6 +494,58 @@ int CheckHitBlock(int x, int y)
 	// 当たっていない場合だけ０を返す
 	return 0;
 }
+
+
+// アクティブブロックを固定する
+// 及び次のブロックを出す
+// もし次のブロックを出すスペースがなかったらゲームオーバー
+int LockActiveBlock(int x, int y)
+{
+	int i, j;
+	/*
+	for (i = 0; i < 5; i++)
+	{
+		for (j = 0; j < 5; j++)
+		{
+			// 画面上から外れている場合はセットしない
+			if (y - i < 0) continue;
+
+			if (CreatedBlock[i][j] == 1)
+				// ブロックの固定
+				Field[y + i][x + j] = CreatedBlock[i][j];
+		}
+	}*/
+
+	
+	// 消せるブロックがある場合は消す
+	//CheckEliminatBlock();
+
+	// 新しいブロックをセット
+	//{
+		// アクティブブロックの位置をセット
+		ActiveX = FIELD_WIDTH / 2;
+		ActiveY = 2;
+
+		// 新しいアクティブブロックを生成
+		CreateNewBlock();
+		/*
+		// 次に出そうとしているスペースがなかったらゲームオーバー処理
+		for (i = 0; i < 3; i++)
+		{
+			if (Block[ActiveX][ActiveY - i] != 0) GameOver();
+		}
+	}*/
+
+	// カウンタリセット
+	WaitCounter = 0;
+
+	// 時間待ち
+	WaitTimer(200);
+
+	// 終了
+	return 0;
+}
+
 
 // 画面描画
 int DrawScreen()
@@ -530,9 +585,9 @@ int DrawScreen()
 	{
 		for (int j = 0; j < FIELD_WIDTH; j++)
 		{
-			if (Field[j][i] != 0)
+			if (Field[i][j] != 0)
 			{
-				k = Field[j][i] - 1;
+				k = Field[i][j] - 1;
 				DrawBox(STAGE_X + j * BLOCK_SIZE, STAGE_Y + BLOCK_SIZE * i,
 					STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE, STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
 					GetColor(0, 255, 255), TRUE);
