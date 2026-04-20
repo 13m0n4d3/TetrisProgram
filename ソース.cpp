@@ -319,9 +319,9 @@ void InitGame(void)
 
 
 	// ステージのブロックを初期化
-	for (int i = 0; i < FIELD_HEIGHT; i++)
+	for (i = 0; i < FIELD_HEIGHT; i++)
 	{
-		for (int j = 0; j < FIELD_WIDTH; j++)
+		for (j = 0; j < FIELD_WIDTH; j++)
 		{
 			Field[i][j] = 0;
 		}
@@ -449,7 +449,7 @@ int MoveBlock(int MoveX, int MoveY)
 			MoveY = 0;
 		}
 		else
-			// 各３つのブロックが画面上のブロックに当たっていないか調べる
+			// ブロックが画面上のブロックに当たっていないか調べる
 			if (CheckHitBlock(NewX, NewY) == -1)
 			{
 				// あたっていたらブロックを固定する
@@ -468,25 +468,27 @@ int MoveBlock(int MoveX, int MoveY)
 	return 0;
 }
 
-// ブロックが床のブロックに当たっているか調べる
+// ブロックが他のブロックに当たっているか調べる
 int CheckHitBlock(int x, int y)
 {
 	int i, j;
 
 	int ScreenY = 0;	// Y座標を取得
-	int NextY = 0;		// 壁かどうかを確認するために一つ下の座標を取得
+	int ScreenX = 0;	// X座標を取得
+	int NextY = 0;		// ブロックかどうかを確認するために一つ下の座標を取得
 
-	// ブロックが床のブロックに当たっていないか調べる
+	// ブロックが画面上のブロックに当たっていないか調べる
 	for (i = 0; i < 5; i++)
 	{
 		for (j = 0; j < 5; j++)
 		{
-			if (CreatedBlock[i][j] == 1)
+			if (CreatedBlock[i][j] != 0)
 			{
-				ScreenY = ActiveY + i;
+				ScreenX = x + j;
+				ScreenY = y + i;
 				NextY = ScreenY + 1;
-				// 当たっていたらここで終了
-				if (Field[NextY][x] != 0 || NextY >= FIELD_HEIGHT) return -1;
+				// 当たっていたらここで終了。一個下のyと左右の判定、フィールドの床を判定
+				if (Field[ScreenY][ScreenX] != 0) return -1;
 			}
 		}
 	}
@@ -502,7 +504,7 @@ int CheckHitBlock(int x, int y)
 int LockActiveBlock(int x, int y)
 {
 	int i, j;
-	/*
+	
 	for (i = 0; i < 5; i++)
 	{
 		for (j = 0; j < 5; j++)
@@ -510,11 +512,11 @@ int LockActiveBlock(int x, int y)
 			// 画面上から外れている場合はセットしない
 			if (y - i < 0) continue;
 
-			if (CreatedBlock[i][j] == 1)
+			if (CreatedBlock[i][j] != 0)
 				// ブロックの固定
 				Field[y + i][x + j] = CreatedBlock[i][j];
 		}
-	}*/
+	}
 
 	
 	// 消せるブロックがある場合は消す
@@ -579,18 +581,19 @@ int DrawScreen()
 	DrawString((STAGE_X * 2) + FIELD_WIDTH * BLOCK_SIZE - BLOCK_SIZE, STAGE_Y + (BLOCK_SIZE * 6), "TETRIS", Cr);
 
 
-	// ステージを描画
-	int k;
+	// 固定されたブロックを描画
 	for (int i = 0; i < FIELD_HEIGHT; i++)
 	{
 		for (int j = 0; j < FIELD_WIDTH; j++)
 		{
 			if (Field[i][j] != 0)
 			{
-				k = Field[i][j] - 1;
-				DrawBox(STAGE_X + j * BLOCK_SIZE, STAGE_Y + BLOCK_SIZE * i,
-					STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE, STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
-					GetColor(0, 255, 255), TRUE);
+				// ブロックを描画。色は透明の青
+				DrawBox(STAGE_X + j * BLOCK_SIZE,
+						STAGE_Y + BLOCK_SIZE * i,
+						STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE,
+						STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
+						GetColor(0, 255, 255), FALSE);
 			}
 		}
 	}
