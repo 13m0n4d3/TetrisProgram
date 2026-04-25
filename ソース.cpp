@@ -19,7 +19,6 @@
 
 // フィールドデータ
 char Field[FIELD_HEIGHT][FIELD_WIDTH];
-char BufferBlock[FIELD_HEIGHT][FIELD_WIDTH];	// 一時状態保存用ブロックデータ
 
 
 // カウンター
@@ -31,7 +30,10 @@ int OldTime;		// 前のフレームのときにGetNowCount関数で得たタイム
 int ActiveX, ActiveY;
 
 // ブロックの種類と回転状態を保持
-int BlockTypes, BlockRot;
+int BlockType, BlockRot;
+
+// 回転状態を記録するために一時的に保存しておく配列
+char BufferBlock[MINO_HEIGHT][MINO_WIDTH];
 
 // 生成済みのブロック
 char CreatedBlock[MINO_HEIGHT][MINO_WIDTH];
@@ -269,7 +271,7 @@ int  TimeFunc(void);						// 時間関係処理
 void CreateNewBlock(void);					// ブロックの生成
 int  KeyInput(void);						// キー入力処理
 int  MoveBlock(int MoveX, int MoveY);		// ブロックの移動
-//int  RotateMino();						ブロックの回転
+void  RotateBlock(int rotate, int blocktype);				//ブロックの回転
 int  CheckHitBlock(int x, int y);			// ブロックの床の当たり判定を定義
 int  LockActiveBlock(int x, int y);
 
@@ -342,15 +344,19 @@ void CreateNewBlock(void)
 
 	// ブロックの種類を乱数で作成 デバッグで3
 	int RandNum = GetRand(MINO_TYPE);
+	int BlockRot = 0;
 
 	// ランダムで生成したブロックを返す
 	for (i = 0; i < MINO_HEIGHT; i++)
 	{
 		for (j = 0; j < MINO_WIDTH; j++)
 		{ 
-			CreatedBlock[i][j] = MinoBlocks[RandNum][0][i][j];
+			CreatedBlock[i][j] = MinoBlocks[RandNum][BlockRot][i][j];
 		}
 	}
+
+	// ブロックの状態を保持するためにBlockTypeの値を記録
+	BlockType = RandNum;
 }
 
 // 時間関係処理
@@ -394,7 +400,15 @@ int KeyInput(void)
 
 	// キー入力に応じて処理をする
 	if (Key & PAD_INPUT_DOWN)				MoveBlock(0, 1);
-	//if ((Key & ~OldKey) & PAD_INPUT_3)		RotateBlock; Cボタンでミノを回転
+	if ((Key & ~OldKey) & PAD_INPUT_3)
+	{
+		BlockRot++; 
+		if (BlockRot > 3)
+		{
+			BlockRot = 0;
+		}
+		RotateBlock(BlockRot, BlockType);		//Cボタンでミノを回転
+	}
 	if ((Key & ~OldKey) & PAD_INPUT_LEFT)	MoveBlock(-1, 0);
 	if ((Key & ~OldKey) & PAD_INPUT_RIGHT)	MoveBlock(1, 0);
 
@@ -596,6 +610,31 @@ void MoveBlockDown(int y)
 		}
 	}
 }
+
+
+void RotateBlock(int BlockRot, int BlockType)
+{ 
+	//　ブロックを回転させる
+	int i, j;
+	for (i = 0; i < MINO_HEIGHT; i++)
+	{
+		for (j = 0; j < MINO_WIDTH; j++)
+		{
+			BufferBlock[i][j] = MinoBlocks[BlockType][BlockRot][i][j];
+		}
+	}
+
+	// ブロックをコピー
+	for (i = 0; i < MINO_HEIGHT; i++)
+	{
+		for (j = 0; j < MINO_WIDTH; j++)
+		{
+			CreatedBlock[i][j] = BufferBlock[i][j];
+		}
+	}
+}
+
+
 
 
 // 画面描画
