@@ -19,6 +19,8 @@
 
 // フィールドデータ
 char Field[FIELD_HEIGHT][FIELD_WIDTH];
+char BufferBlock[FIELD_HEIGHT][FIELD_WIDTH];	// 一時状態保存用ブロックデータ
+
 
 // カウンター
 int WaitCounter;	// 下に落ちるまでの時間計測用
@@ -272,6 +274,11 @@ int  CheckHitBlock(int x, int y);			// ブロックの床の当たり判定を定義
 int  LockActiveBlock(int x, int y);
 
 
+int CheckDeleteBlock(void);					// 消えるブロックがあるか調べる
+void DeleteLine(int y);						// ブロックを削除
+void MoveBlockDown(int y);					// 一行下に下げる
+
+
 // プログラムは WinMain から始まります
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
@@ -333,7 +340,7 @@ void CreateNewBlock(void)
 {
 	int i, j;
 
-	// ブロックの種類を乱数で作成
+	// ブロックの種類を乱数で作成 デバッグで3
 	int RandNum = GetRand(MINO_TYPE);
 
 	// ランダムで生成したブロックを返す
@@ -391,15 +398,6 @@ int KeyInput(void)
 	if ((Key & ~OldKey) & PAD_INPUT_LEFT)	MoveBlock(-1, 0);
 	if ((Key & ~OldKey) & PAD_INPUT_RIGHT)	MoveBlock(1, 0);
 
-	/*
-	if ((Key & ~OldKey) & PAD_INPUT_A)
-	{
-		int TempBlock;
-
-		// アクティブブロックの配置を変更する
-		TempBlock = ActiveBlock[2]; ActiveBlock[2] = ActiveBlock[0]; ActiveBlock[0] = TempBlock;
-		TempBlock = ActiveBlock[0]; ActiveBlock[0] = ActiveBlock[1]; ActiveBlock[1] = TempBlock;
-	}*/
 	OldKey = Key;
 
 	// 終了
@@ -440,8 +438,8 @@ int MoveBlock(int MoveX, int MoveY)
 	// 上下移動の処理
 	if (MoveY != 0)
 	{
-		// 画面の一番下のブロック位置まで来ていたらブロックを固定させる
-		if (NewY >= FIELD_HEIGHT)
+		// 画面の一番下のブロック位置まで来ていたらブロックを固定させる ここで-2するとどうして地につく？
+		if (NewY >= FIELD_HEIGHT - 2)
 		{
 			LockActiveBlock(ActiveX, ActiveY);
 
@@ -520,7 +518,7 @@ int LockActiveBlock(int x, int y)
 
 	
 	// 消せるブロックがある場合は消す
-	//CheckEliminatBlock();
+	CheckDeleteBlock();
 
 	// 新しいブロックをセット
 	//{
@@ -546,6 +544,57 @@ int LockActiveBlock(int x, int y)
 
 	// 終了
 	return 0;
+}
+
+
+// 消えるブロックがあるか調べてあったら消す処理をする
+int CheckDeleteBlock(void)
+{
+	int i, j;		
+
+	// ステージ全体で削除できる場所を確認する
+	for (i = 0; i < FIELD_HEIGHT - 1; i++)
+	{
+		for (j = 0; j < FIELD_WIDTH - 1; j++)
+		{
+			// 途中で0を見つけたらbreak
+			if (Field[i][j] == 0) break;
+		}
+		if (j == FIELD_WIDTH - 1)
+		{
+			// 行を削除
+			DeleteLine(i);
+			// そのまま一行を下にずらす
+			MoveBlockDown(i);
+		}
+	}
+	
+
+	// 終了
+	return 0;
+}
+
+// 一行を削除
+void DeleteLine(int y)
+{
+	int j;
+	for (j = 0; j < FIELD_WIDTH; j++)
+	{
+		Field[y][j] = 0;
+	}
+}
+
+// 一行下にずらす
+void MoveBlockDown(int y)
+{
+	int i, j;
+	for (i = y; i > 0; i--)
+	{
+		for (j = 0; j < FIELD_WIDTH - 1; j++)
+		{
+			Field[i][j] = Field[i - 1][j];
+		}
+	}
 }
 
 
@@ -593,7 +642,7 @@ int DrawScreen()
 						STAGE_Y + BLOCK_SIZE * i,
 						STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE,
 						STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
-						GetColor(0, 255, 255), FALSE);
+						GetColor(0, 255, 255), TRUE);
 			}
 		}
 	}
@@ -609,7 +658,7 @@ int DrawScreen()
 					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE,
 					STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE + BLOCK_SIZE,
 					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE + BLOCK_SIZE,
-					GetColor(255, 255, 255), FALSE);
+					GetColor(255, 255, 255), TRUE);
 			}
 		}
 	}
