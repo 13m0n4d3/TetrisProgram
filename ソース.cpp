@@ -17,6 +17,11 @@
 #define MINO_WIDTH		5
 #define MINO_HEIGHT		5
 
+// キックテーブル用
+#define KICKTABLE_ROT	4	// キックテーブルの回転状態
+#define KICKTABLE_TYPE	5	// ずらしの候補数
+#define KICKTABLE_NUM	2	// ずらしの量
+
 // フィールドデータ
 char Field[FIELD_HEIGHT][FIELD_WIDTH];
 
@@ -32,8 +37,18 @@ int ActiveX, ActiveY;
 // ブロックの種類と回転状態を保持
 int BlockType, BlockRot;
 
-// 回転状態を記録するために一時的に保存しておく配列
+
+
+
+
+// 元の回転状態を記録するために一時的に保存しておく配列
 char BufferBlock[MINO_HEIGHT][MINO_WIDTH];
+// 次の回転状態を記録するために一時的に保存しておく配列
+char NextBufferBlock[MINO_HEIGHT][MINO_WIDTH];
+
+
+
+
 
 // 生成済みのブロック
 char CreatedBlock[MINO_HEIGHT][MINO_WIDTH];
@@ -265,20 +280,105 @@ char MinoBlocks[MINO_TYPE][MINO_ROTATE][MINO_HEIGHT][MINO_WIDTH] =
 	}
 };
 
-int	 DrawScreen();							// 背景描画
-void InitGame();							// ゲーム初期化
-int  TimeFunc(void);						// 時間関係処理
-void CreateNewBlock(void);					// ブロックの生成
-int  KeyInput(void);						// キー入力処理
-int  MoveBlock(int MoveX, int MoveY);		// ブロックの移動
-void  RotateBlock(int rotate, int blocktype);				//ブロックの回転
-int  CheckHitBlock(int x, int y);			// ブロックの床の当たり判定を定義
-int  LockActiveBlock(int x, int y);
+/* スーパーローテーションシステム実装のためのキックテーブル 
+ * スーパーローテーションシステムとはブロックが壁やすでに固定されたブロックに当たって回転できない際に
+ * 位置をずらして回転させるシステムのこと
+ * J, L, S, Z, T ブロックの場合、汎用のキックテーブルを使う。
+ * Iブロックの場合は専用のキックテーブルを利用する
+ */
+
+// 汎用キックテーブル
+int KickTable[KICKTABLE_ROT][KICKTABLE_TYPE][KICKTABLE_NUM] =
+{ 
+	// 0 -> 90
+	{
+		{ 0,  0},
+		{-1,  0},
+		{-1,  1},
+		{ 0,  2},
+		{-1,  2},
+	},
+	// 90 -> 180
+	{
+		{ 0,  0},
+		{ 1,  0},
+		{ 1,  1},
+		{ 0, -2},
+		{ 1, -2},
+	},
+	// 180 -> 270
+	{
+		{ 0,  0},
+		{ 1,  0},
+		{ 1, -1},
+		{ 0,  2},
+		{ 1,  2},
+	},
+	// 270 -> 0
+	{
+		{ 0,  0},
+		{-2,  0},
+		{-2,  1},
+		{ 0, -2},
+		{-1, -2},
+	},
+};
+
+// Iブロック用テーブル
+int KickTableI[KICKTABLE_ROT][KICKTABLE_TYPE][KICKTABLE_NUM] =
+{
+	// 0 -> 90
+	{
+		{ 0,  0},
+		{-2,  0},
+		{ 1,  0},
+		{-2,  1},
+		{ 1, -2},
+	},
+	// 90 -> 180
+	{
+		{ 0,  0},
+		{-1,  0},
+		{ 2,  0},
+		{-1, -2},
+		{ 2,  1},
+	},
+	// 180 -> 270
+	{
+		{ 0,  0},
+		{ 2,  0},
+		{-1,  0},
+		{ 2, -1},
+		{-1,  2},
+	},
+	// 270 -> 0
+	{
+		{ 0,  0},
+		{-2,  0},
+		{ 1,  0},
+		{ 1,  2},
+		{-2, -1},
+	},
+};
 
 
-int CheckDeleteBlock(void);					// 消えるブロックがあるか調べる
-void DeleteLine(int y);						// ブロックを削除
-void MoveBlockDown(int y);					// 一行下に下げる
+int	 DrawScreen();								// 背景描画
+void InitGame();								// ゲーム初期化
+int  TimeFunc(void);							// 時間関係処理
+void CreateNewBlock(void);						// ブロックの生成
+int  KeyInput(void);							// キー入力処理
+int  MoveBlock(int MoveX, int MoveY);			// ブロックの移動
+void RotateBlock(void);							// ブロックの回転
+
+void CheckRotate(void);							// ブロックが回転できるかを判定する
+int  CheckHitRotate(int x, int y);				// ブロックが回転した際の壁とブロックの判定
+void CopyBufferToBlock(void);					// 仮のブロックを実際のブロックに反映
+
+int  CheckHitBlock(int x, int y);				// ブロックの床の当たり判定を定義
+int  LockActiveBlock(int x, int y);				// ブロックをフィールドに固定
+int  CheckDeleteBlock(void);					// 消えるブロックがあるか調べる
+void DeleteLine(int y);							// ブロックを削除
+void MoveBlockDown(int y);						// 一行下に下げる
 
 
 // プログラムは WinMain から始まります
@@ -343,8 +443,8 @@ void CreateNewBlock(void)
 	int i, j;
 
 	// ブロックの種類を乱数で作成 デバッグで3
-	int RandNum = GetRand(MINO_TYPE);
-	int BlockRot = 0;
+	int RandNum = GetRand(MINO_TYPE - 1);
+	BlockRot = 0;
 
 	// ランダムで生成したブロックを返す
 	for (i = 0; i < MINO_HEIGHT; i++)
@@ -402,12 +502,7 @@ int KeyInput(void)
 	if (Key & PAD_INPUT_DOWN)				MoveBlock(0, 1);
 	if ((Key & ~OldKey) & PAD_INPUT_3)
 	{
-		BlockRot++; 
-		if (BlockRot > 3)
-		{
-			BlockRot = 0;
-		}
-		RotateBlock(BlockRot, BlockType);		//Cボタンでミノを回転
+		RotateBlock();		//Cボタンでミノを回転
 	}
 	if ((Key & ~OldKey) & PAD_INPUT_LEFT)	MoveBlock(-1, 0);
 	if ((Key & ~OldKey) & PAD_INPUT_RIGHT)	MoveBlock(1, 0);
@@ -612,10 +707,29 @@ void MoveBlockDown(int y)
 }
 
 
-void RotateBlock(int BlockRot, int BlockType)
-{ 
-	//　ブロックを回転させる
+
+
+
+
+
+
+// ブロックを回転
+void RotateBlock(void)
+{	
+	CheckRotate();
+	CopyBufferToBlock();
+}
+
+
+// ブロックが回転できるかを判定する
+void  CheckRotate(void)
+{	
 	int i, j;
+	int	x, y;				// テーブルごとのx, yの増分を記録する変数
+	int RotFlag = 0;		// 回転できるか判断するフラグ
+	int NextRot = BlockRot;	// 1つ先の回転状態を保持
+	
+		// 回転前のブロックを作成
 	for (i = 0; i < MINO_HEIGHT; i++)
 	{
 		for (j = 0; j < MINO_WIDTH; j++)
@@ -624,6 +738,106 @@ void RotateBlock(int BlockRot, int BlockType)
 		}
 	}
 
+	// 回転状態を+1して次のブロックの形を準備
+	NextRot++;
+	if (NextRot > 3)
+	{
+		NextRot = 0;
+	}
+
+	// 回転後のブロックを作成
+	for (i = 0; i < MINO_HEIGHT; i++)
+	{
+		for (j = 0; j < MINO_WIDTH; j++)
+		{
+			NextBufferBlock[i][j] = MinoBlocks[BlockType][NextRot][i][j];
+		}
+	}
+
+	// 一つ先の回転状態のブロックの検証
+	// ブロックの種類に応じてテーブルを切り替える
+	switch (BlockType)
+	{
+		// Iブロックの場合はI専用のテーブルを使用
+		case 0:
+			for (i = 0; i < KICKTABLE_TYPE; i++) 
+			{
+				// xとyに回転後のブロックの座標を記録
+				x = KickTableI[BlockRot][i][0];
+				y = KickTableI[BlockRot][i][1];
+				if (CheckHitRotate(x, y) == 0)
+				{
+					// 回転可能ならばRotFlagを1にする
+					RotFlag = 1;
+					ActiveX += x;
+					ActiveY += y;
+					break;
+				}
+			}
+			break;
+		// Oブロックの場合は何もしない
+		case 3:
+			break;
+		// それ以外は汎用のテーブルを使用
+		default:
+			for (i = 0; i < KICKTABLE_TYPE; i++) 
+			{
+				x = KickTable[BlockRot][i][0];
+				y = KickTable[BlockRot][i][1];
+				if (CheckHitRotate(x, y) == 0)
+				{
+					RotFlag = 1;
+					ActiveX += x;
+					ActiveY += y;
+					break;
+				}
+			}
+			break;
+	}
+
+	// 回転可能だった場合はBlockRotの値を更新
+	if (RotFlag == 1)
+	{
+		// 1つ先の回転状態NextBufferの中身をBufferBlockにコピー
+		for (i = 0; i < MINO_HEIGHT; i++)
+		{
+			for (j = 0; j < MINO_WIDTH; j++)
+			{
+				BufferBlock[i][j] = NextBufferBlock[i][j];
+			}
+		}
+		BlockRot = NextRot;
+	}
+}
+
+// ブロックが回転した際の壁とブロックの判定
+int  CheckHitRotate(int x, int y)
+{
+	int i, j;
+	int nx, ny;		// 新しい移動先
+
+	for (i = 0; i < MINO_HEIGHT; i++)
+	{
+		for (j = 0; j < MINO_WIDTH; j++)
+		{
+			if (NextBufferBlock[i][j] != 0)
+			{
+				nx = ActiveX + j + x;
+				ny = ActiveY + i + y;
+				// 新しい移動先が壁かチェック
+				if (nx < 0 || nx >= FIELD_WIDTH)  return -1;
+				if (ny < 0 || ny >= FIELD_HEIGHT) return -1;
+				if (Field[ny][nx] != 0) return -1;
+			}
+		}
+	}
+	return 0;
+}
+
+// 仮のブロックを実際のブロックに反映
+void CopyBufferToBlock(void)
+{
+	int i, j;
 	// ブロックをコピー
 	for (i = 0; i < MINO_HEIGHT; i++)
 	{
@@ -633,6 +847,7 @@ void RotateBlock(int BlockRot, int BlockType)
 		}
 	}
 }
+
 
 
 
