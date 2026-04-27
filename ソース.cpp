@@ -589,7 +589,9 @@ int KeyInput(void)
 // アクティブブロックの移動
 int MoveBlock(int MoveX, int MoveY)
 {
+	int i, j;
 	int NewX, NewY;
+	int bottom;		// ブロックの底辺
 
 	// 移動後の座標をセットする
 	NewX = MoveX + ActiveX;
@@ -620,24 +622,36 @@ int MoveBlock(int MoveX, int MoveY)
 	// 上下移動の処理
 	if (MoveY != 0)
 	{
-		// 画面の一番下のブロック位置まで来ていたらブロックを固定させる ここで-2するとどうして地につく？
-		if (NewY >= FIELD_HEIGHT -1) 
+		// ブロックの床判定をチェックするために一番下のブロックを検索する
+		for (i = 0; i < MINO_HEIGHT; i++)
+		{
+			for (j = 0; j < MINO_WIDTH; j++)
+			{
+				if (CreatedBlock[i][j] != 0)
+				{
+					bottom = i;
+					break;
+				}
+			}
+		}
+
+		// 画面の一番下のブロック位置まで来ていたらブロックを固定させる
+		if ((ActiveY + bottom) == FIELD_HEIGHT - 1)
 		{
 			LockActiveBlock(ActiveX, ActiveY);
-
+			
 			// 移動を無効にする
 			MoveY = 0;
 		}
-		else
-			// ブロックが画面上のブロックに当たっていないか調べる
-			if (CheckHitBlock(NewX, NewY) == -1)
-			{
-				// あたっていたらブロックを固定する
-				LockActiveBlock(ActiveX, ActiveY);
-
-				// 移動を無効にする
-				MoveY = 0;
-			}
+		// ブロックが画面上のブロックに当たっていないか調べる
+		else if (CheckHitBlock(NewX, NewY) == -1)
+		{
+			// あたっていたらブロックを固定する
+			LockActiveBlock(ActiveX, ActiveY);
+			
+			// 移動を無効にする
+			MoveY = 0;
+		}
 	}
 
 	// 座標を移動する
@@ -690,7 +704,7 @@ int LockActiveBlock(int x, int y)
 		for (j = 0; j < MINO_WIDTH; j++)
 		{
 			// 画面上から外れている場合はセットしない
-			if (y - i < 0) continue;
+			//if (y - i < 0) continue;
 
 			if (CreatedBlock[i][j] != 0)
 				// ブロックの固定
@@ -704,9 +718,6 @@ int LockActiveBlock(int x, int y)
 
 	// 新しいブロックをセット
 	//{
-		// アクティブブロックの位置をセット
-		/*ActiveX = FIELD_WIDTH / 2;
-		ActiveY = 2;*/
 
 		// 新しいブロックを生成
 		CreateNewBlock();
@@ -895,7 +906,7 @@ int  CheckHitRotate(int x, int y)
 				// 新しい移動先が壁かチェック
 				if (nx < 0 || nx >= FIELD_WIDTH)  return -1;
 				if (ny < 0 || ny >= FIELD_HEIGHT) return -1;
-				if (Field[ny][nx] != 0) return -1;
+				if (Field[ny][nx] != 0)			  return -1;
 			}
 		}
 	}
@@ -1005,22 +1016,6 @@ int DrawScreen()
 		}
 	}
 	
-	// 次のブロックを描画
-	for (int BlockY = 0; BlockY < 5; BlockY++)
-	{
-		for (int BlockX = 0; BlockX < 5; BlockX++)
-		{
-			if (CreatedBlock[BlockY][BlockX] != 0)
-			{
-				DrawBox(((STAGE_X * 2) + FIELD_WIDTH * BLOCK_SIZE - BLOCK_SIZE) * BLOCK_SIZE,
-				 	 	 (STAGE_Y) * BLOCK_SIZE,
-				 		 (STAGE_X + FIELD_WIDTH * (BLOCK_SIZE * 2)) * BLOCK_SIZE + BLOCK_SIZE,
-						 (STAGE_Y + (BLOCK_SIZE * 5)) * BLOCK_SIZE + BLOCK_SIZE,
-						 GetColor(0, 0, 255), FALSE);
-			}
-		}
-	}
-
 	// 落ちてくるブロックの枠を設定
 	for (int BlockY = 0; BlockY < 5; BlockY++)
 	{
