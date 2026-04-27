@@ -473,7 +473,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
 	DxLib_End();				// ＤＸライブラリ使用の終了処理
 
-	return 0;				// ソフトの終了 
+	return 0;					// ソフトの終了 
 }
 
 // ゲームの初期化
@@ -484,12 +484,11 @@ void InitGame(void)
 	// 前回時間をセット
 	OldTime = GetNowCount();
 
-	// ブロックの位置をセット
-	//ActiveX = FIELD_WIDTH / 2;
-	//ActiveY = 1;
-
 	// ブロックを生成
 	CreateNewBlock();
+	
+	// ブロックの位置を決定
+	InitBlockPosition();
 
 	// ステージのブロックを初期化
 	for (i = 0; i < FIELD_HEIGHT; i++)
@@ -519,9 +518,6 @@ void CreateNewBlock(void)
 	// ブロックの種類を乱数で作成
 	int RandNum = GetRand(MINO_TYPE - 1);
 	BlockRot = 0;
-
-	// ブロックの位置を決定
-	InitBlockPosition();
 
 	// ランダムで生成したブロックを返す
 	for (i = 0; i < MINO_HEIGHT; i++)
@@ -711,10 +707,11 @@ int LockActiveBlock(int x, int y)
 		// アクティブブロックの位置をセット
 		/*ActiveX = FIELD_WIDTH / 2;
 		ActiveY = 2;*/
-		InitBlockPosition();
 
 		// 新しいブロックを生成
 		CreateNewBlock();
+		
+		InitBlockPosition();
 		/*
 		// 次に出そうとしているスペースがなかったらゲームオーバー処理
 		for (i = 0; i < 3; i++)
