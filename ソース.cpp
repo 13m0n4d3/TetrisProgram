@@ -11,20 +11,25 @@
 #define BLOCK_SIZE		24	// ブロックのドットサイズ
 
 
-// 各種ミノの大きさや状態
+// 各種ブロックの大きさや状態
 #define MINO_TYPE		7
 #define MINO_ROTATE		4
 #define MINO_WIDTH		5
 #define MINO_HEIGHT		5
+
 
 // キックテーブル用
 #define KICKTABLE_ROT	4	// キックテーブルの回転状態
 #define KICKTABLE_TYPE	5	// ずらしの候補数
 #define KICKTABLE_NUM	2	// ずらしの量
 
+// ブロック生成のズレを修正するためのもの
+#define INIT_TYPE		7	// ブロックの種類と同じ
+#define INIT_ROT		4	// 回転状態（ズレ修正用）
+#define INIT_POS		7	// 位置
+
 // フィールドデータ
 char Field[FIELD_HEIGHT][FIELD_WIDTH];
-
 
 // カウンター
 int WaitCounter;	// 下に落ちるまでの時間計測用
@@ -37,21 +42,25 @@ int ActiveX, ActiveY;
 // ブロックの種類と回転状態を保持
 int BlockType, BlockRot;
 
-
-
-
-
 // 元の回転状態を記録するために一時的に保存しておく配列
 char BufferBlock[MINO_HEIGHT][MINO_WIDTH];
 // 次の回転状態を記録するために一時的に保存しておく配列
 char NextBufferBlock[MINO_HEIGHT][MINO_WIDTH];
 
-
-
-
-
 // 生成済みのブロック
 char CreatedBlock[MINO_HEIGHT][MINO_WIDTH];
+
+// ブロックの色
+unsigned char BlockColor[7][3] =
+{
+	{0, 255, 255},		// light blue
+	{0, 0, 255},		// blue
+	{255,165, 0},		// orange
+	{255,255, 0},		// yellow
+	{0, 255, 0},		// green
+	{255, 0, 0},		// red
+	{255, 0, 255},		// magenta
+};
 
 /* 順番はテトリスのサイトを参照
  * テトリスのミノの種類と回転状態を表す
@@ -361,10 +370,68 @@ int KickTableI[KICKTABLE_ROT][KICKTABLE_TYPE][KICKTABLE_NUM] =
 	},
 };
 
+/*	以下はブロック生成の際にブロックの形によって生じるズレを修正するための配列。
+ *	これを使うことでしっかりと画面の中央から生成することができる
+ *  ※位置がずれているのでしっかりと修正すること！！！！
+ */	
+int InitialPositionState[INIT_TYPE][INIT_ROT][INIT_POS] =
+{
+	// I
+	{
+		{-2, -2},
+		{-2, -3},
+		{-2, -2},
+		{-2, -3}
+	},
+	// J
+	{
+		{-2, -1},
+		{-2, -3},
+		{-2, -3},
+		{-2, -3}
+	},
+	// L
+	{
+		{-2, -1},
+		{-2, -3},
+		{-2, -3},
+		{-2, -3}
+	},
+	// O
+	{
+		{-2, -2},
+		{-2, -3},
+		{-2, -3},
+		{-2, -3}
+	},
+	// S 
+	{
+		{-2, -1},
+		{-2, -3},
+		{-2, -3},
+		{-2, -2}
+	},
+	// Z
+	{
+		{-2, -1},
+		{-2, -3},
+		{-2, -3},
+		{-2, -2}
+	},
+	// T
+	{
+		{-2, -1},
+		{-2, -3},
+		{-2, -3},
+		{-2, -2}
+	},
+};
+
 
 int	 DrawScreen();								// 背景描画
 void InitGame();								// ゲーム初期化
 int  TimeFunc(void);							// 時間関係処理
+void InitBlockPosition(void);					// ブロックの生成の位置を計算
 void CreateNewBlock(void);						// ブロックの生成
 int  KeyInput(void);							// キー入力処理
 int  MoveBlock(int MoveX, int MoveY);			// ブロックの移動
@@ -418,14 +485,11 @@ void InitGame(void)
 	OldTime = GetNowCount();
 
 	// ブロックの位置をセット
-	ActiveX = FIELD_WIDTH / 2;
-	ActiveY = 2;
+	//ActiveX = FIELD_WIDTH / 2;
+	//ActiveY = 1;
 
 	// ブロックを生成
 	CreateNewBlock();
-
-	// ブロックの種類を生成
-
 
 	// ステージのブロックを初期化
 	for (i = 0; i < FIELD_HEIGHT; i++)
@@ -437,14 +501,27 @@ void InitGame(void)
 	}
 }
 
+// ブロックの生成の位置を計算し、設定
+void InitBlockPosition(void)
+{
+	int x, y;
+	x = InitialPositionState[BlockType][BlockRot][0];
+	y = InitialPositionState[BlockType][BlockRot][1];
+
+	ActiveX = (FIELD_WIDTH / 2 - 1) + x;
+	ActiveY = y;
+}
 
 void CreateNewBlock(void)
 {
 	int i, j;
 
-	// ブロックの種類を乱数で作成 デバッグで3
+	// ブロックの種類を乱数で作成
 	int RandNum = GetRand(MINO_TYPE - 1);
 	BlockRot = 0;
+
+	// ブロックの位置を決定
+	InitBlockPosition();
 
 	// ランダムで生成したブロックを返す
 	for (i = 0; i < MINO_HEIGHT; i++)
@@ -527,9 +604,9 @@ int MoveBlock(int MoveX, int MoveY)
 	int NextX = 0;		// 次の座標が壁か判定するための変数
 
 	// 左右の壁のチェックを行いつつ移動の処理をする
-	for (int i = 0; i < 5; i++)
+	for (int i = 0; i < MINO_HEIGHT; i++)
 	{
-		for (int j = 0; j < 5; j++)
+		for (int j = 0; j < MINO_WIDTH; j++)
 		{
 			if (CreatedBlock[i][j] != 0)
 			{
@@ -548,7 +625,7 @@ int MoveBlock(int MoveX, int MoveY)
 	if (MoveY != 0)
 	{
 		// 画面の一番下のブロック位置まで来ていたらブロックを固定させる ここで-2するとどうして地につく？
-		if (NewY >= FIELD_HEIGHT - 2)
+		if (NewY >= FIELD_HEIGHT -1) 
 		{
 			LockActiveBlock(ActiveX, ActiveY);
 
@@ -585,9 +662,9 @@ int CheckHitBlock(int x, int y)
 	int NextY = 0;		// ブロックかどうかを確認するために一つ下の座標を取得
 
 	// ブロックが画面上のブロックに当たっていないか調べる
-	for (i = 0; i < 5; i++)
+	for (i = 0; i < MINO_HEIGHT; i++)
 	{
-		for (j = 0; j < 5; j++)
+		for (j = 0; j < MINO_WIDTH; j++)
 		{
 			if (CreatedBlock[i][j] != 0)
 			{
@@ -612,9 +689,9 @@ int LockActiveBlock(int x, int y)
 {
 	int i, j;
 	
-	for (i = 0; i < 5; i++)
+	for (i = 0; i < MINO_HEIGHT; i++)
 	{
-		for (j = 0; j < 5; j++)
+		for (j = 0; j < MINO_WIDTH; j++)
 		{
 			// 画面上から外れている場合はセットしない
 			if (y - i < 0) continue;
@@ -632,10 +709,11 @@ int LockActiveBlock(int x, int y)
 	// 新しいブロックをセット
 	//{
 		// アクティブブロックの位置をセット
-		ActiveX = FIELD_WIDTH / 2;
-		ActiveY = 2;
+		/*ActiveX = FIELD_WIDTH / 2;
+		ActiveY = 2;*/
+		InitBlockPosition();
 
-		// 新しいアクティブブロックを生成
+		// 新しいブロックを生成
 		CreateNewBlock();
 		/*
 		// 次に出そうとしているスペースがなかったらゲームオーバー処理
@@ -662,7 +740,7 @@ int CheckDeleteBlock(void)
 	int i, j;		
 
 	// ステージ全体で削除できる場所を確認する
-	for (i = 0; i < FIELD_HEIGHT - 1; i++)
+	for (i = 0; i < FIELD_HEIGHT; i++)
 	{
 		for (j = 0; j < FIELD_WIDTH - 1; j++)
 		{
@@ -705,13 +783,6 @@ void MoveBlockDown(int y)
 		}
 	}
 }
-
-
-
-
-
-
-
 
 // ブロックを回転
 void RotateBlock(void)
@@ -848,34 +919,30 @@ void CopyBufferToBlock(void)
 	}
 }
 
-
-
-
-
 // 画面描画
 int DrawScreen()
 {
 	// 画面初期化
 	ClearDrawScreen();
-	
-	
+
+
 	// ステージの枠を描画
 	DrawBox(STAGE_X - 24, STAGE_Y, STAGE_X,
-			STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE,
-			GetColor(0, 255, 0), TRUE);
+		STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE,
+		GetColor(0, 255, 0), TRUE);
 
 	DrawBox(STAGE_X + FIELD_WIDTH * BLOCK_SIZE, STAGE_Y,
-			STAGE_X + 24 + FIELD_WIDTH * BLOCK_SIZE, STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE,
-			GetColor(0, 255, 0), TRUE);
+		STAGE_X + 24 + FIELD_WIDTH * BLOCK_SIZE, STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE,
+		GetColor(0, 255, 0), TRUE);
 
 	DrawBox(STAGE_X - 24, STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE,
-			STAGE_X + 24 + FIELD_WIDTH * BLOCK_SIZE, STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE + 24,
-			GetColor(0, 255, 0), TRUE);
+		STAGE_X + 24 + FIELD_WIDTH * BLOCK_SIZE, STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE + 24,
+		GetColor(0, 255, 0), TRUE);
 
 	// 次のブロックを表示する枠を設定
 	DrawBox((STAGE_X * 2) + FIELD_WIDTH * BLOCK_SIZE - BLOCK_SIZE, STAGE_Y,
-			STAGE_X + FIELD_WIDTH * (BLOCK_SIZE * 2), STAGE_Y + (BLOCK_SIZE * 5),
-			GetColor(0, 0, 255), FALSE);
+		STAGE_X + FIELD_WIDTH * (BLOCK_SIZE * 2), STAGE_Y + (BLOCK_SIZE * 5),
+		GetColor(0, 0, 255), FALSE);
 
 	// テトリス文字を表示
 	SetFontSize(52);
@@ -883,6 +950,23 @@ int DrawScreen()
 	unsigned int Cr = GetColor(255, 255, 255);
 	DrawString((STAGE_X * 2) + FIELD_WIDTH * BLOCK_SIZE - BLOCK_SIZE, STAGE_Y + (BLOCK_SIZE * 6), "TETRIS", Cr);
 
+	// ブロックの色を決定
+	unsigned char ColorR = BlockColor[BlockType][0];
+	unsigned char ColorG = BlockColor[BlockType][1];
+	unsigned char ColorB = BlockColor[BlockType][2];
+
+	// ステージの中の枠線を描画
+	for (int i = 0; i < FIELD_HEIGHT; i++)
+	{
+		for (int j = 0; j < FIELD_WIDTH; j++)
+		{
+			DrawBox(STAGE_X + j * BLOCK_SIZE,
+				STAGE_Y + BLOCK_SIZE * i,
+				STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE,
+				STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
+				GetColor(128, 128, 128), FALSE);
+		}
+	}
 
 	// 固定されたブロックを描画
 	for (int i = 0; i < FIELD_HEIGHT; i++)
@@ -891,16 +975,15 @@ int DrawScreen()
 		{
 			if (Field[i][j] != 0)
 			{
-				// ブロックを描画。色は透明の青
 				DrawBox(STAGE_X + j * BLOCK_SIZE,
-						STAGE_Y + BLOCK_SIZE * i,
-						STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE,
-						STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
-						GetColor(0, 255, 255), TRUE);
+					STAGE_Y + BLOCK_SIZE * i,
+					STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE,
+					STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
+					GetColor(255, 255, 255), TRUE);
 			}
 		}
 	}
-	
+
 	// 落ちてくるブロックを描画
 	for (int BlockY = 0; BlockY < 5; BlockY++)
 	{
@@ -912,7 +995,23 @@ int DrawScreen()
 					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE,
 					STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE + BLOCK_SIZE,
 					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE + BLOCK_SIZE,
-					GetColor(255, 255, 255), TRUE);
+					GetColor(ColorR, ColorG, ColorB), TRUE);
+			}
+		}
+	}
+	
+	// 落ちてくるブロックの枠を設定
+	for (int BlockY = 0; BlockY < 5; BlockY++)
+	{
+		for (int BlockX = 0; BlockX < 5; BlockX++)
+		{
+			if (CreatedBlock[BlockY][BlockX] != 0)
+			{
+				DrawBox(STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE,
+					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE,
+					STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE + BLOCK_SIZE,
+					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE + BLOCK_SIZE,
+					GetColor(255, 255, 255), FALSE);
 			}
 		}
 	}
