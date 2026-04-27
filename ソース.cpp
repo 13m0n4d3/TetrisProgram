@@ -739,12 +739,12 @@ int CheckDeleteBlock(void)
 	// ステージ全体で削除できる場所を確認する
 	for (i = 0; i < FIELD_HEIGHT; i++)
 	{
-		for (j = 0; j < FIELD_WIDTH - 1; j++)
+		for (j = 0; j < FIELD_WIDTH; j++)
 		{
 			// 途中で0を見つけたらbreak
 			if (Field[i][j] == 0) break;
 		}
-		if (j == FIELD_WIDTH - 1)
+		if (j == FIELD_WIDTH)
 		{
 			// 行を削除
 			DeleteLine(i);
@@ -774,7 +774,7 @@ void MoveBlockDown(int y)
 	int i, j;
 	for (i = y; i > 0; i--)
 	{
-		for (j = 0; j < FIELD_WIDTH - 1; j++)
+		for (j = 0; j < FIELD_WIDTH; j++)
 		{
 			Field[i][j] = Field[i - 1][j];
 		}
@@ -924,22 +924,30 @@ int DrawScreen()
 
 
 	// ステージの枠を描画
-	DrawBox(STAGE_X - 24, STAGE_Y, STAGE_X,
-		STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE,
-		GetColor(0, 255, 0), TRUE);
+	DrawBox(STAGE_X - 24, 
+			STAGE_Y, 
+			STAGE_X,
+			STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE,
+			GetColor(0, 255, 0), TRUE);
 
-	DrawBox(STAGE_X + FIELD_WIDTH * BLOCK_SIZE, STAGE_Y,
-		STAGE_X + 24 + FIELD_WIDTH * BLOCK_SIZE, STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE,
-		GetColor(0, 255, 0), TRUE);
+	DrawBox(STAGE_X + FIELD_WIDTH * BLOCK_SIZE,
+			STAGE_Y,
+			STAGE_X + 24 + FIELD_WIDTH * BLOCK_SIZE, 
+			STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE,
+			GetColor(0, 255, 0), TRUE);
 
-	DrawBox(STAGE_X - 24, STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE,
-		STAGE_X + 24 + FIELD_WIDTH * BLOCK_SIZE, STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE + 24,
-		GetColor(0, 255, 0), TRUE);
+	DrawBox(STAGE_X - 24, 
+			STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE,
+			STAGE_X + 24 + FIELD_WIDTH * BLOCK_SIZE, 
+			STAGE_Y + FIELD_HEIGHT * BLOCK_SIZE + 24,
+			GetColor(0, 255, 0), TRUE);
 
 	// 次のブロックを表示する枠を設定
-	DrawBox((STAGE_X * 2) + FIELD_WIDTH * BLOCK_SIZE - BLOCK_SIZE, STAGE_Y,
-		STAGE_X + FIELD_WIDTH * (BLOCK_SIZE * 2), STAGE_Y + (BLOCK_SIZE * 5),
-		GetColor(0, 0, 255), FALSE);
+	DrawBox((STAGE_X * 2) + FIELD_WIDTH * BLOCK_SIZE - BLOCK_SIZE, 
+			 STAGE_Y,
+			 STAGE_X + FIELD_WIDTH * (BLOCK_SIZE * 2), 
+			 STAGE_Y + (BLOCK_SIZE * 5),
+			 GetColor(0, 0, 255), FALSE);
 
 	// テトリス文字を表示
 	SetFontSize(52);
@@ -958,10 +966,10 @@ int DrawScreen()
 		for (int j = 0; j < FIELD_WIDTH; j++)
 		{
 			DrawBox(STAGE_X + j * BLOCK_SIZE,
-				STAGE_Y + BLOCK_SIZE * i,
-				STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE,
-				STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
-				GetColor(128, 128, 128), FALSE);
+					STAGE_Y + BLOCK_SIZE * i,
+					STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE,
+					STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
+					GetColor(128, 128, 128), FALSE);
 		}
 	}
 
@@ -973,10 +981,10 @@ int DrawScreen()
 			if (Field[i][j] != 0)
 			{
 				DrawBox(STAGE_X + j * BLOCK_SIZE,
-					STAGE_Y + BLOCK_SIZE * i,
-					STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE,
-					STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
-					GetColor(255, 255, 255), TRUE);
+						STAGE_Y + BLOCK_SIZE * i,
+						STAGE_X + j * BLOCK_SIZE + BLOCK_SIZE,
+						STAGE_Y + i * BLOCK_SIZE + BLOCK_SIZE,
+						GetColor(255, 255, 255), TRUE);
 			}
 		}
 	}
@@ -989,14 +997,30 @@ int DrawScreen()
 			if (CreatedBlock[BlockY][BlockX] != 0)
 			{
 				DrawBox(STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE,
-					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE,
-					STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE + BLOCK_SIZE,
-					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE + BLOCK_SIZE,
-					GetColor(ColorR, ColorG, ColorB), TRUE);
+						STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE,
+						STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE + BLOCK_SIZE,
+						STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE + BLOCK_SIZE,
+						GetColor(ColorR, ColorG, ColorB), TRUE);
 			}
 		}
 	}
 	
+	// 次のブロックを描画
+	for (int BlockY = 0; BlockY < 5; BlockY++)
+	{
+		for (int BlockX = 0; BlockX < 5; BlockX++)
+		{
+			if (CreatedBlock[BlockY][BlockX] != 0)
+			{
+				DrawBox(((STAGE_X * 2) + FIELD_WIDTH * BLOCK_SIZE - BLOCK_SIZE) * BLOCK_SIZE,
+				 	 	 (STAGE_Y) * BLOCK_SIZE,
+				 		 (STAGE_X + FIELD_WIDTH * (BLOCK_SIZE * 2)) * BLOCK_SIZE + BLOCK_SIZE,
+						 (STAGE_Y + (BLOCK_SIZE * 5)) * BLOCK_SIZE + BLOCK_SIZE,
+						 GetColor(0, 0, 255), FALSE);
+			}
+		}
+	}
+
 	// 落ちてくるブロックの枠を設定
 	for (int BlockY = 0; BlockY < 5; BlockY++)
 	{
@@ -1005,10 +1029,10 @@ int DrawScreen()
 			if (CreatedBlock[BlockY][BlockX] != 0)
 			{
 				DrawBox(STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE,
-					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE,
-					STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE + BLOCK_SIZE,
-					STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE + BLOCK_SIZE,
-					GetColor(255, 255, 255), FALSE);
+						STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE,
+						STAGE_X + (ActiveX + BlockX) * BLOCK_SIZE + BLOCK_SIZE,
+						STAGE_Y + (ActiveY + BlockY) * BLOCK_SIZE + BLOCK_SIZE,
+						GetColor(255, 255, 255), FALSE);
 			}
 		}
 	}
